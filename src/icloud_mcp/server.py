@@ -2867,6 +2867,16 @@ def _register_tools(mcp: MCPServer, s: Settings, provider: OwnerOAuthProvider | 
             from .settings import register_settings
             register_settings(mcp._icloud_dashboard, mcp, s)
 
+# Browser-based clients whose Origin /mcp accepts, each only while its host is in OAUTH_ALLOWED_REDIRECT_HOSTS: a client that
+# may not sign in has no business calling /mcp from a browser either, so narrowing the sign-in list narrows this one too.
+BROWSER_ORIGINS = ("https://claude.ai", "https://claude.com", "https://chatgpt.com", "https://chat.openai.com")
+
+
+def browser_origins(s: Settings) -> list[str]:
+    """The server's own origin plus the BROWSER_ORIGINS whose host may sign in (OAUTH_ALLOWED_REDIRECT_HOSTS)."""
+    return [s.public_url, *(o for o in BROWSER_ORIGINS if o.removeprefix("https://") in s.allowed_redirect_hosts)]
+
+
 def build_app(s: Settings, mcp: MCPServer):
     """The ASGI app exactly as served in production (used by main() and by the tests)."""
     extra_hosts = [h.strip() for h in os.environ.get("MCP_EXTRA_ALLOWED_HOSTS", "").split(",") if h.strip()]
@@ -2877,7 +2887,7 @@ def build_app(s: Settings, mcp: MCPServer):
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=[s.public_host, "localhost:*", "127.0.0.1:*", *extra_hosts],
-            allowed_origins=[s.public_url, "https://claude.ai", "https://claude.com", "https://chatgpt.com", "https://chat.openai.com"],
+            allowed_origins=browser_origins(s),
         ),
     )
 

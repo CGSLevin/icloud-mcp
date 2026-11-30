@@ -53,5 +53,6 @@ if [[ "$go" =~ ^[Yy]$ ]]; then
   docker compose ps
   echo; echo "Public check:"; curl -s -o /dev/null -w "$PUBLIC_URL/healthz -> %{http_code}\n" "$PUBLIC_URL/healthz" || true
   echo; echo "Next: Claude > Settings > Connectors > Add custom connector > $PUBLIC_URL/mcp"
-  echo "Sending is OFF (ALLOW_SEND=false). To enable: set ALLOW_SEND=true in .env, then: docker compose up -d"
+  echo "Read-only is ON and sending is OFF (READ_ONLY=true, ALLOW_SEND=false). To allow drafts or approved sending later,"
+  echo "follow docs/HOSTING.md, then: docker compose up -d"
 fi

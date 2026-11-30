@@ -1,0 +1,2 @@
+# Build requirement for installing the package itself inside the image (pip install --no-build-isolation).
+setuptools>=68

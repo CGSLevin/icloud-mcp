@@ -64,3 +64,23 @@ def test_the_origins_match_the_sign_in_clients(good):
             r = client.post("/mcp", json=body, headers={**headers, "Origin": origin})
             assert r.status_code == 200, (origin, r.status_code, r.text[:200])
         assert client.post("/mcp", json=body, headers={**headers, "Origin": "https://evil.example"}).status_code == 403
+
+
+def test_the_origins_shrink_with_the_sign_in_list(good, monkeypatch):
+    """With sign-in limited to Claude, a browser origin of another client is refused on /mcp as well."""
+    from starlette.testclient import TestClient
+
+    from icloud_mcp.server import browser_origins, build_app, create_server
+    from icloud_mcp.auth import SCOPE
+    monkeypatch.setenv("OAUTH_ALLOWED_REDIRECT_HOSTS", "claude.ai,claude.com")
+    s = Settings.from_env()
+    assert browser_origins(s) == [s.public_url, "https://claude.ai", "https://claude.com"]
+    mcp, provider = create_server(s)
+    token = provider._issue("test-client", [SCOPE], None).access_token
+    body = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    headers = {"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {token}"}
+    with TestClient(build_app(s, mcp), base_url=f"https://{s.public_host}") as client:
+        for origin in ("https://claude.ai", "https://claude.com"):
+            assert client.post("/mcp", json=body, headers={**headers, "Origin": origin}).status_code == 200, origin
+        for origin in ("https://chatgpt.com", "https://chat.openai.com"):
+            assert client.post("/mcp", json=body, headers={**headers, "Origin": origin}).status_code == 403, origin
