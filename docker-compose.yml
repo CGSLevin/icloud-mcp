@@ -3,21 +3,22 @@ services:
     build: .
     image: icloud-mcp:local
     container_name: icloud-mcp
-    env_file: .env
+    env_file: .env                     # settings in .env win over the image's hosted defaults (see docs/HOSTING.md)
     restart: unless-stopped
     volumes:
       - icloud_mcp_data:/data          # OAuth client registrations and hashed tokens
     ports:
       - "127.0.0.1:8000:8000"          # loopback only, for local debugging; the public path is the tunnel below
-      # Private port the Mac helper polls (Reminders/Notes bridge). Never route it through the tunnel. Loopback by default; set
-      # BRIDGE_BIND in .env to this machine's LAN or VPN address to let your Mac reach it.
-      - "${BRIDGE_BIND:-127.0.0.1}:${BRIDGE_PORT:-8001}:${BRIDGE_PORT:-8001}"
+    # No Mac-helper bridge port (8001): this setup runs without the helper (Reminders, Notes, Drive, iMessage). To use the
+    # helper, publish the port yourself on a private LAN or VPN address only, never through the tunnel (mac-helper/README.md).
 
   # Optional Cloudflare Tunnel: point your tunnel's public hostname (the host in MCP_PUBLIC_URL) at http://icloud-mcp:8000.
   # Token is in .tunnel.env (TUNNEL_TOKEN) so the app container never sees it.
-  # Do NOT put Cloudflare Access on this hostname: Claude's servers cannot pass an email-OTP login.
+  # Do NOT put Cloudflare Access on the whole hostname: Claude's servers cannot pass an email-OTP login
+  # (Access on /dashboard and /login only is possible; see docs/HOSTING.md).
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    # Pinned to an exact release and digest (amd64 and arm64); update both together, never to :latest.
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     profiles: ["tunnel"]          # opt in: `docker compose --profile tunnel up -d` (or COMPOSE_PROFILES=tunnel)
     container_name: icloud-mcp-cloudflared
     command: tunnel --no-autoupdate run
